@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Subscriptions</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f0f0f;
+      color: #e8e8e8;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #141414;
+      border-bottom: 1px solid #222;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .header-title { font-size: 16px; font-weight: 600; color: #fff; }
+
+    .user-info { display: flex; align-items: center; gap: 10px; }
+
+    .user-avatar {
+      width: 32px; height: 32px; border-radius: 50%;
+      background: #333; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; color: #888;
+    }
+    .user-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+    .logout-btn {
+      background: none; border: 1px solid #333; color: #888;
+      padding: 6px 12px; border-radius: 6px; cursor: pointer;
+      font-size: 13px; text-decoration: none; transition: all 0.15s;
+    }
+    .logout-btn:hover { border-color: #555; color: #ccc; }
+
+    main { max-width: 900px; margin: 0 auto; padding: 32px 24px; }
+
+    .stats-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 12px; margin-bottom: 28px;
+    }
+    .stat-card {
+      background: #1a1a1a; border: 1px solid #252525;
+      border-radius: 12px; padding: 20px; text-align: center;
+    }
+    .stat-number { font-size: 32px; font-weight: 700; color: #fff; line-height: 1; margin-bottom: 4px; }
+    .stat-label { font-size: 13px; color: #666; }
+
+    .controls {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 20px; flex-wrap: wrap;
+    }
+
+    .search-box {
+      flex: 1; min-width: 200px;
+      background: #1a1a1a; border: 1px solid #2a2a2a;
+      border-radius: 8px; padding: 10px 14px;
+      color: #e8e8e8; font-size: 14px; outline: none;
+      transition: border-color 0.15s;
+    }
+    .search-box:focus { border-color: #4285f4; }
+    .search-box::placeholder { color: #555; }
+
+    .filter-btn {
+      background: #1a1a1a; border: 1px solid #2a2a2a; color: #888;
+      padding: 10px 14px; border-radius: 8px; cursor: pointer;
+      font-size: 13px; transition: all 0.15s; white-space: nowrap;
+    }
+    .filter-btn:hover, .filter-btn.active {
+      border-color: #4285f4; color: #4285f4;
+      background: rgba(66, 133, 244, 0.08);
+    }
+    .filter-btn.active-red {
+      border-color: #ea4335; color: #ea4335;
+      background: rgba(234, 67, 53, 0.08);
+    }
+
+    /* Loading */
+    .loading { text-align: center; padding: 80px 0; color: #555; }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid #222; border-top-color: #4285f4;
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-status { font-size: 14px; color: #555; margin-top: 8px; }
+
+    .error-state { text-align: center; padding: 60px 0; display: none; }
+    .error-icon { font-size: 40px; margin-bottom: 12px; }
+    .error-msg { color: #888; font-size: 15px; margin-bottom: 20px; }
+    .retry-btn {
+      background: #4285f4; color: #fff; border: none;
+      padding: 10px 24px; border-radius: 8px; cursor: pointer; font-size: 14px;
+    }
+
+    #sub-list { display: none; }
+
+    .section-header {
+      font-size: 13px; font-weight: 600; color: #555;
+      text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px;
+    }
+    .empty-results {
+      text-align: center; padding: 60px 0; color: #555;
+      font-size: 15px; display: none;
+    }
+
+    /* Cards */
+    .sub-card {
+      background: #141414; border: 1px solid #222; border-radius: 12px;
+      padding: 16px 20px; margin-bottom: 8px;
+      display: flex; align-items: center; gap: 16px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .sub-card:hover { border-color: #333; background: #181818; }
+    .sub-card.unsubscribed { opacity: 0.45; }
+
+    .sub-avatar {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, #1e3a5f, #2d5a9e);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 700; color: #fff;
+      flex-shrink: 0; overflow: hidden;
+    }
+    .sub-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+    .sub-info { flex: 1; min-width: 0; }
+    .sub-name { font-size: 15px; font-weight: 500; color: #e8e8e8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sub-email { font-size: 13px; color: #666; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sub-subject { font-size: 12px; color: #555; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-style: italic; }
+
+    .sub-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+
+    .freq-badge {
+      font-size: 12px; border-radius: 20px; padding: 3px 10px;
+      white-space: nowrap; border: 1px solid;
+    }
+    .freq-high { color: #ea4335; background: rgba(234,67,53,0.1); border-color: rgba(234,67,53,0.25); }
+    .freq-med  { color: #fbbc05; background: rgba(251,188,5,0.1);  border-color: rgba(251,188,5,0.25); }
+    .freq-low  { color: #888;    background: #1e1e1e;              border-color: #2a2a2a; }
+
+    .badge-newsletter {
+      font-size: 11px; background: rgba(66,133,244,0.1);
+      border: 1px solid rgba(66,133,244,0.2); color: #4285f4;
+      border-radius: 4px; padding: 2px 7px;
+    }
+
+    /* Unsubscribe button states */
+    .unsub-btn {
+      font-size: 12px; padding: 5px 12px; border-radius: 6px;
+      cursor: pointer; transition: all 0.15s; white-space: nowrap;
+      font-weight: 500;
+    }
+    .unsub-btn-default {
+      color: #ea4335; background: transparent;
+      border: 1px solid #3a1515;
+    }
+    .unsub-btn-default:hover { background: rgba(234,67,53,0.1); border-color: #ea4335; }
+    .unsub-btn-loading {
+      color: #888; background: transparent; border: 1px solid #333;
+      cursor: default;
+    }
+    .unsub-btn-done {
+      color: #34a853; background: rgba(52,168,83,0.1);
+      border: 1px solid rgba(52,168,83,0.25); cursor: default;
+    }
+    .unsub-btn-error {
+      color: #fbbc05; background: rgba(251,188,5,0.08);
+      border: 1px solid rgba(251,188,5,0.2);
+    }
+    .no-unsub { font-size: 12px; color: #444; }
+
+    @media (max-width: 600px) {
+      .stats-bar { grid-template-columns: repeat(3, 1fr); }
+      .stat-number { font-size: 24px; }
+      .sub-subject { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <span style="font-size:20px">📧</span>
+    <span class="header-title">Subscription Viewer</span>
+  </div>
+  <div class="user-info">
+    <div class="user-avatar" id="user-avatar">?</div>
+    <a href="/auth/logout" class="logout-btn">Sign out</a>
+  </div>
+</header>
+
+<main>
+  <div class="stats-bar" id="stats-bar" style="display:none">
+    <div class="stat-card">
+      <div class="stat-number" id="stat-total">—</div>
+      <div class="stat-label">Senders found</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number" id="stat-scanned">—</div>
+      <div class="stat-label">Emails scanned</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number" id="stat-unsub">—</div>
+      <div class="stat-label">With unsubscribe</div>
+    </div>
+  </div>
+
+  <div class="loading" id="loading-state">
+    <div class="spinner"></div>
+    <div>Scanning your inbox...</div>
+    <div class="loading-status" id="loading-status">This may take a moment</div>
+  </div>
+
+  <div class="error-state" id="error-state">
+    <div class="error-icon">⚠️</div>
+    <div class="error-msg" id="error-msg">Something went wrong.</div>
+    <button class="retry-btn" onclick="loadSubscriptions()">Try again</button>
+  </div>
+
+  <div id="sub-list">
+    <div class="controls">
+      <input type="text" class="search-box" id="search" placeholder="Search by name or email..." oninput="filterList()">
+      <button class="filter-btn active" id="filter-all" onclick="setFilter('all')">All</button>
+      <button class="filter-btn" id="filter-frequent" onclick="setFilter('frequent')">3+/week</button>
+      <button class="filter-btn" id="filter-unsub" onclick="setFilter('unsub')">Has Unsubscribe</button>
+    </div>
+    <div class="section-header" id="list-label"></div>
+    <div id="empty-results" class="empty-results">No results match your filter.</div>
+    <div id="cards-container"></div>
+  </div>
+</main>
+
+<script>
+  let allSubs = [];
+  let currentFilter = 'all';
+  const unsubscribed = new Set(); // tracks emails we've unsubscribed from
+
+  async function loadUser() {
+    try {
+      const res = await fetch('/api/user');
+      if (!res.ok) return;
+      const user = await res.json();
+      const av = document.getElementById('user-avatar');
+      if (user.picture) {
+        av.innerHTML = `<img src="${user.picture}" alt="avatar">`;
+      } else {
+        av.textContent = (user.name || user.email || '?')[0].toUpperCase();
+      }
+    } catch {}
+  }
+
+  async function loadSubscriptions() {
+    document.getElementById('loading-state').style.display = 'block';
+    document.getElementById('error-state').style.display = 'none';
+    document.getElementById('sub-list').style.display = 'none';
+    document.getElementById('stats-bar').style.display = 'none';
+
+    const messages = [
+      'Scanning your inbox...',
+      'Fetching email headers...',
+      'Detecting subscriptions...',
+      'Calculating frequencies...',
+      'Almost there...'
+    ];
+    let mi = 0;
+    const interval = setInterval(() => {
+      mi = (mi + 1) % messages.length;
+      document.getElementById('loading-status').textContent = messages[mi];
+    }, 3500);
+
+    try {
+      const res = await fetch('/api/subscriptions');
+      clearInterval(interval);
+
+      if (res.status === 401) { window.location.href = '/'; return; }
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error || 'Failed to load');
+      }
+
+      const data = await res.json();
+      allSubs = data.subscriptions || [];
+
+      const withUnsub = allSubs.filter(s => s.unsubscribeUrl).length;
+      document.getElementById('stat-total').textContent = data.total.toLocaleString();
+      document.getElementById('stat-scanned').textContent = data.scanned.toLocaleString();
+      document.getElementById('stat-unsub').textContent = withUnsub.toLocaleString();
+
+      document.getElementById('loading-state').style.display = 'none';
+      document.getElementById('stats-bar').style.display = 'grid';
+      document.getElementById('sub-list').style.display = 'block';
+      filterList();
+    } catch (err) {
+      clearInterval(interval);
+      document.getElementById('loading-state').style.display = 'none';
+      document.getElementById('error-state').style.display = 'block';
+      document.getElementById('error-msg').textContent = err.message;
+    }
+  }
+
+  function setFilter(f) {
+    currentFilter = f;
+    document.querySelectorAll('.filter-btn').forEach(b => {
+      b.classList.remove('active', 'active-red');
+    });
+    const btn = document.getElementById('filter-' + f);
+    if (f === 'frequent') btn.classList.add('active-red');
+    else btn.classList.add('active');
+    filterList();
+  }
+
+  function filterList() {
+    const query = document.getElementById('search').value.toLowerCase();
+    let filtered = allSubs;
+
+    if (currentFilter === 'frequent') filtered = filtered.filter(s => s.emailsPerWeek >= 3);
+    if (currentFilter === 'unsub') filtered = filtered.filter(s => s.unsubscribeUrl);
+    if (query) filtered = filtered.filter(s =>
+      s.name.toLowerCase().includes(query) || s.email.toLowerCase().includes(query)
+    );
+
+    document.getElementById('list-label').textContent =
+      `${filtered.length} sender${filtered.length !== 1 ? 's' : ''}`;
+
+    const container = document.getElementById('cards-container');
+    const empty = document.getElementById('empty-results');
+
+    if (filtered.length === 0) {
+      container.innerHTML = '';
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+    container.innerHTML = filtered.map((sub, i) => renderCard(sub, i)).join('');
+  }
+
+  function freqBadge(epw) {
+    if (epw >= 3) return `<span class="freq-badge freq-high">${epw}/wk</span>`;
+    if (epw >= 1) return `<span class="freq-badge freq-med">${epw}/wk</span>`;
+    return `<span class="freq-badge freq-low">${epw}/wk</span>`;
+  }
+
+  function renderCard(sub, idx) {
+    const initial = (sub.name && sub.name !== sub.email ? sub.name : sub.email)[0].toUpperCase();
+    const domain = sub.email.split('@')[1];
+    const favicon = domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=40` : null;
+    const avatarContent = favicon
+      ? `<img src="${favicon}" alt="${initial}" onerror="this.outerHTML='${initial}'">`
+      : initial;
+
+    const isDone = unsubscribed.has(sub.email);
+    let unsubHtml;
+    if (isDone) {
+      unsubHtml = `<button class="unsub-btn unsub-btn-done" disabled>Unsubscribed ✓</button>`;
+    } else if (sub.unsubscribeUrl) {
+      const encodedUrl = encodeURIComponent(sub.unsubscribeUrl);
+      const encodedEmail = encodeURIComponent(sub.email);
+      unsubHtml = `<button class="unsub-btn unsub-btn-default" id="ubtn-${idx}" onclick="doUnsub(${idx}, '${encodedEmail}', '${encodedUrl}')">Unsubscribe</button>`;
+    } else {
+      unsubHtml = `<span class="no-unsub">No unsubscribe</span>`;
+    }
+
+    return `
+      <div class="sub-card${isDone ? ' unsubscribed' : ''}" id="card-${idx}">
+        <div class="sub-avatar">${avatarContent}</div>
+        <div class="sub-info">
+          <div class="sub-name">${esc(sub.name)}</div>
+          <div class="sub-email">${esc(sub.email)}</div>
+          ${sub.latestSubject ? `<div class="sub-subject">${esc(sub.latestSubject)}</div>` : ''}
+        </div>
+        <div class="sub-meta">
+          ${freqBadge(sub.emailsPerWeek)}
+          ${sub.isSubscription ? '<span class="badge-newsletter">newsletter</span>' : ''}
+          ${unsubHtml}
+        </div>
+      </div>`;
+  }
+
+  async function doUnsub(idx, encodedEmail, encodedUrl) {
+    const email = decodeURIComponent(encodedEmail);
+    const url = decodeURIComponent(encodedUrl);
+    const btn = document.getElementById(`ubtn-${idx}`);
+    if (!btn) return;
+
+    btn.className = 'unsub-btn unsub-btn-loading';
+    btn.disabled = true;
+    btn.textContent = 'Unsubscribing...';
+
+    try {
+      const res = await fetch('/api/unsubscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        unsubscribed.add(email);
+        btn.className = 'unsub-btn unsub-btn-done';
+        btn.textContent = 'Unsubscribed ✓';
+        document.getElementById(`card-${idx}`)?.classList.add('unsubscribed');
+      } else {
+        throw new Error(data.error || 'Failed');
+      }
+    } catch (err) {
+      btn.className = 'unsub-btn unsub-btn-error';
+      btn.disabled = false;
+      btn.textContent = 'Retry';
+      btn.onclick = () => doUnsub(idx, encodedEmail, encodedUrl);
+      console.error('Unsubscribe error:', err.message);
+    }
+  }
+
+  function esc(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  loadUser();
+  loadSubscriptions();
+</script>
+</body>
+</html>
